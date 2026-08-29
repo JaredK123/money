@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport"
+      content="width=device-width,
+      initial-scale=1.0,
+      maximum-scale=1.0,
+      user-scalable=no">
+
+<title>Money Catcher</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #111;
+    font-family: Arial, sans-serif;
+    touch-action: none;
+}
+
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+
+#info {
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    color: white;
+    font-size: 22px;
+    font-weight: bold;
+    background: rgba(0,0,0,0.5);
+    padding: 10px 15px;
+    border-radius: 10px;
+    text-shadow: 2px 2px 3px black;
+    z-index: 10;
+}
+
+</style>
+
+</head>
+
+
+<body>
+
+<div id="info">
+💰 Geld: 0 € | ❌ Verlust: 0 €
+</div>
+
+<canvas id="spiel"></canvas>
+
+
+<script>
+
+// ==================================================
+// CANVAS
+// ==================================================
+
+const canvas = document.getElementById("spiel");
+const ctx = canvas.getContext("2d");
+
+
+// ==================================================
+// SPIELER / TRESOR
+// ==================================================
+
+const spieler = {
+
+    x: 0,
+    y: 0,
+
+    breite: 150,
+    höhe: 65,
+
+    geschwindigkeit: 9
+};
+
+
+// ==================================================
+// SPIELWERTE
+// ==================================================
+
+let geld = 0;
+
+let verlust = 0;
+
+let objekte = [];
+
+let zeit = 0;
+
+let besondereZeit = 0;
+
+let gameOverAktiv = false;
+
+
+// ==================================================
+// FENSTER
+// ==================================================
+
+function größeAnpassen() {
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    spieler.y = canvas.height - 110;
+
+    if (spieler.x + spieler.breite > canvas.width) {
+
+        spieler.x =
+            canvas.width - spieler.breite;
+
+    }
+
+}
+
+window.addEventListener("resize", größeAnpassen);
+
+größeAnpassen();
+
+spieler.x =
+    canvas.width / 2 -
+    spieler.breite / 2;
+
+
+// ==================================================
+// TASTATUR
+// ==================================================
+
+let links = false;
+let rechts = false;
+
+
+document.addEventListener("keydown", function(event) {
+
+    if (
+        event.key === "ArrowLeft" ||
+        event.key.toLowerCase() === "a"
+    ) {
+
+        links = true;
+
+    }
+
+    if (
+        event.key === "ArrowRight" ||
+        event.key.toLowerCase() === "d"
+    ) {
+
+        rechts = true;
+
+    }
+
+});
+
+
+document.addEventListener("keyup", function(event) {
+
+    if (
+        event.key === "ArrowLeft" ||
+        event.key.toLowerCase() === "a"
+    ) {
+
+        links = false;
+
+    }
+
+    if (
+        event.key === "ArrowRight" ||
+        event.key.toLowerCase() === "d"
+    ) {
+
+        rechts = false;
+
+    }
+
+});
+
+
+// ==================================================
+// MAUS
+// ==================================================
+
+function bewegen(x) {
+
+    spieler.x =
+        x - spieler.breite / 2;
+
+}
+
+
+canvas.addEventListener("mousemove", function(event) {
+
+    bewegen(event.clientX);
+
+});
+
+
+// ==================================================
+// HANDY
+// ==================================================
+
+canvas.addEventListener("touchmove", function(event) {
+
+    event.preventDefault();
+
+    if (event.touches.length > 0) {
+
+        bewegen(
+            event.touches[0].clientX
+        );
+
+    }
+
+}, { passive: false });
+
+
+// ==================================================
+// NORMALES GELD
+// ==================================================
+
+function geldErzeugen() {
+
+    const zufall = Math.random();
+
+    let wert;
+
+
+    if (zufall < 0.30) {
+
+        wert = 1;
+
+    }
+
+    else if (zufall < 0.52) {
+
+        wert = 2;
+
+    }
+
+    else if (zufall < 0.72) {
+
+        wert = 5;
+
+    }
+
+    else if (zufall < 0.86) {
+
+        wert = 10;
+
+    }
+
+    else if (zufall < 0.94) {
+
+        wert = 20;
+
+    }
+
+    else if (zufall < 0.975) {
+
+        wert = 50;
+
+    }
+
+    else if (zufall < 0.995) {
+
+        wert = 100;
+
+    }
+
+    else {
+
+        wert = 200;
+
+    }
+
+
+    const istMuenze =
+        wert === 1 ||
+        wert === 2;
+
+
+    let breite;
+    let höhe;
+    let geschwindigkeit;
+
+
+    // Münzen schneller
+
+    if (istMuenze) {
+
+        breite = 45;
+        höhe = 45;
+
+        geschwindigkeit =
+            4.5 +
+            Math.random() * 1.5;
+
+    }
+
+    // Scheine langsamer
+
+    else {
+
+        breite = 90;
+        höhe = 45;
+
+        geschwindigkeit =
+            1.7 +
+            Math.random() * 0.8;
+
+    }
+
+
+    objekte.push({
+
+        x:
+            Math.random() *
+            (canvas.width - breite),
+
+        y: -80,
+
+        breite: breite,
+
+        höhe: höhe,
+
+        wert: wert,
+
+        typ:
+            istMuenze
+            ? "muenze"
+            : "schein",
+
+        geschwindigkeit:
+            geschwindigkeit
+
+    });
+
+}
+
+
+// ==================================================
+// GOLD / DIAMANT
+// ==================================================
+
+function besonderesItemErzeugen() {
+
+    const diamant =
+        Math.random() < 0.5;
+
+
+    objekte.push({
+
+        x:
+            Math.random() *
+            (canvas.width - 80),
+
+        y: -100,
+
+        breite: 80,
+
+        höhe: 80,
+
+        wert:
+            diamant
+            ? 1000
+            : 500,
+
+        typ:
+            diamant
+            ? "diamant"
+            : "gold",
+
+        // JETZT SCHNELLER
+        geschwindigkeit:
+            2.5 +
+            Math.random() * 1.0
+
+    });
+
+}
+
+
+// ==================================================
+// KOLLISION
+// ==================================================
+
+function getroffen(a, b) {
+
+    return (
+
+        a.x <
+        b.x + b.breite &&
+
+        a.x + a.breite >
+        b.x &&
+
+        a.y <
+        b.y + b.höhe &&
+
+        a.y + a.höhe >
+        b.y
+
+    );
+
+}
+
+
+// ==================================================
+// UPDATE
+// ==================================================
+
+function update() {
+
+    // Bei Game Over nichts mehr bewegen
+
+    if (gameOverAktiv) {
+
+        return;
+
+    }
+
+
+    // ==================================================
+    // TRESOR
+    // ==================================================
+
+    if (links) {
+
+        spieler.x -=
+            spieler.geschwindigkeit;
+
+    }
+
+    if (rechts) {
+
+        spieler.x +=
+            spieler.geschwindigkeit;
+
+    }
+
+
+    if (spieler.x < 0) {
+
+        spieler.x = 0;
+
+    }
+
+
+    if (
+        spieler.x +
+        spieler.breite >
+        canvas.width
+    ) {
+
+        spieler.x =
+            canvas.width -
+            spieler.breite;
+
+    }
+
+
+    // ==================================================
+    // GELD
+    // ==================================================
+
+    for (
+        let i = objekte.length - 1;
+        i >= 0;
+        i--
+    ) {
+
+        const objekt =
+            objekte[i];
+
+
+        objekt.y +=
+            objekt.geschwindigkeit;
+
+
+        // Gefangen
+
+        if (
+            getroffen(
+                objekt,
+                spieler
+            )
+        ) {
+
+            geld +=
+                objekt.wert;
+
+
+            objekte.splice(
+                i,
+                1
+            );
+
+
+            continue;
+
+        }
+
+
+        // Verpasst
+
+        if (
+            objekt.y >
+            canvas.height
+        ) {
+
+            verlust +=
+                objekt.wert;
+
+
+            geld -=
+                objekt.wert;
+
+
+            objekte.splice(
+                i,
+                1
+            );
+
+        }
+
+    }
+
+
+    // ==================================================
+    // NORMALES GELD ERZEUGEN
+    // ==================================================
+
+    zeit++;
+
+
+    let spawnZeit;
+
+
+    if (geld < 100) {
+
+        spawnZeit = 75;
+
+    }
+
+    else if (geld < 300) {
+
+        spawnZeit = 65;
+
+    }
+
+    else if (geld < 600) {
+
+        spawnZeit = 55;
+
+    }
+
+    else {
+
+        spawnZeit = 45;
+
+    }
+
+
+    if (
+        zeit >=
+        spawnZeit
+    ) {
+
+        geldErzeugen();
+
+        zeit = 0;
+
+    }
+
+
+    // ==================================================
+    // BESONDERES ITEM
+    // ==================================================
+
+    besondereZeit++;
+
+
+    // Alle 30 Sekunden
+
+    if (
+        besondereZeit >=
+        60 * 30
+    ) {
+
+        besonderesItemErzeugen();
+
+        besondereZeit = 0;
+
+    }
+
+
+    // ==================================================
+    // ANZEIGE
+    // ==================================================
+
+    document
+        .getElementById("info")
+        .innerText =
+
+        "💰 Geld: " +
+        geld +
+        " € | ❌ Verlust: " +
+        verlust +
+        " €";
+
+
+    // ==================================================
+    // GAME OVER BEI -1000 €
+    // ==================================================
+
+    if (
+        geld <= -1000
+    ) {
+
+        gameOverAktiv = true;
+
+    }
+
+}
+
+
+// ==================================================
+// SPIELER ZEICHNEN
+// ==================================================
+
+function spielerZeichnen() {
+
+    // Tresor
+
+    ctx.fillStyle =
+        "#555";
+
+    ctx.fillRect(
+
+        spieler.x,
+        spieler.y,
+
+        spieler.breite,
+        spieler.höhe
+
+    );
+
+
+    // Rand
+
+    ctx.strokeStyle =
+        "#222";
+
+    ctx.lineWidth = 5;
+
+    ctx.strokeRect(
+
+        spieler.x,
+        spieler.y,
+
+        spieler.breite,
+        spieler.höhe
+
+    );
+
+
+    // Tür
+
+    ctx.fillStyle =
+        "#333";
+
+    ctx.fillRect(
+
+        spieler.x + 20,
+        spieler.y + 10,
+
+        110,
+        45
+
+    );
+
+
+    // Griff
+
+    ctx.fillStyle =
+        "#ffd700";
+
+    ctx.beginPath();
+
+    ctx.arc(
+
+        spieler.x + 75,
+        spieler.y + 32,
+
+        9,
+
+        0,
+        Math.PI * 2
+
+    );
+
+    ctx.fill();
+
+}
+
+
+// ==================================================
+// OBJEKTE ZEICHNEN
+// ==================================================
+
+function objekteZeichnen() {
+
+    for (
+        const objekt of objekte
+    ) {
+
+
+        // ==================================================
+        // MÜNZE
+        // ==================================================
+
+        if (
+            objekt.typ ===
+            "muenze"
+        ) {
+
+            ctx.fillStyle =
+                "#ffd700";
+
+            ctx.beginPath();
+
+            ctx.arc(
+
+                objekt.x + 22,
+                objekt.y + 22,
+
+                22,
+
+                0,
+                Math.PI * 2
+
+            );
+
+            ctx.fill();
+
+
+            ctx.strokeStyle =
+                "#b8860b";
+
+            ctx.lineWidth = 3;
+
+            ctx.stroke();
+
+
+            ctx.fillStyle =
+                "#704f00";
+
+            ctx.font =
+                "bold 15px Arial";
+
+            ctx.textAlign =
+                "center";
+
+            ctx.fillText(
+
+                objekt.wert +
+                " €",
+
+                objekt.x + 22,
+                objekt.y + 27
+
+            );
+
+            ctx.textAlign =
+                "left";
+
+        }
+
+
+        // ==================================================
+        // SCHEIN
+        // ==================================================
+
+        else if (
+            objekt.typ ===
+            "schein"
+        ) {
+
+            ctx.fillStyle =
+                "#35a853";
+
+            ctx.fillRect(
+
+                objekt.x,
+                objekt.y,
+
+                objekt.breite,
+                objekt.höhe
+
+            );
+
+
+            ctx.strokeStyle =
+                "#176b30";
+
+            ctx.lineWidth = 3;
+
+            ctx.strokeRect(
+
+                objekt.x,
+                objekt.y,
+
+                objekt.breite,
+                objekt.höhe
+
+            );
+
+
+            ctx.fillStyle =
+                "white";
+
+            ctx.font =
+                "bold 19px Arial";
+
+            ctx.textAlign =
+                "center";
+
+            ctx.fillText(
+
+                objekt.wert +
+                " €",
+
+                objekt.x +
+                objekt.breite / 2,
+
+                objekt.y + 29
+
+            );
+
+            ctx.textAlign =
+                "left";
+
+        }
+
+
+        // ==================================================
+        // GOLDBARREN
+        // ==================================================
+
+        else if (
+            objekt.typ ===
+            "gold"
+        ) {
+
+            ctx.fillStyle =
+                "#ffd700";
+
+            ctx.fillRect(
+
+                objekt.x,
+                objekt.y,
+
+                80,
+                55
+
+            );
+
+
+            ctx.strokeStyle =
+                "#a87900";
+
+            ctx.lineWidth = 4;
+
+            ctx.strokeRect(
+
+                objekt.x,
+                objekt.y,
+
+                80,
+                55
+
+            );
+
+
+            ctx.fillStyle =
+                "#5c4300";
+
+            ctx.font =
+                "bold 18px Arial";
+
+            ctx.textAlign =
+                "center";
+
+            ctx.fillText(
+
+                "500 €",
+
+                objekt.x + 40,
+                objekt.y + 34
+
+            );
+
+            ctx.textAlign =
+                "left";
+
+        }
+
+
+        // ==================================================
+        // DIAMANT
+        // ==================================================
+
+        else if (
+            objekt.typ ===
+            "diamant"
+        ) {
+
+            ctx.fillStyle =
+                "#00d9ff";
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+
+                objekt.x + 40,
+                objekt.y
+
+            );
+
+            ctx.lineTo(
+
+                objekt.x + 80,
+                objekt.y + 30
+
+            );
+
+            ctx.lineTo(
+
+                objekt.x + 40,
+                objekt.y + 80
+
+            );
+
+            ctx.lineTo(
+
+                objekt.x,
+                objekt.y + 30
+
+            );
+
+            ctx.closePath();
+
+            ctx.fill();
+
+
+            ctx.strokeStyle =
+                "#008fa8";
+
+            ctx.lineWidth = 3;
+
+            ctx.stroke();
+
+
+            ctx.fillStyle =
+                "white";
+
+            ctx.font =
+                "bold 17px Arial";
+
+            ctx.textAlign =
+                "center";
+
+            ctx.fillText(
+
+                "1000 €",
+
+                objekt.x + 40,
+                objekt.y + 105
+
+            );
+
+            ctx.textAlign =
+                "left";
+
+        }
+
+    }
+
+}
+
+
+// ==================================================
+// NORMALEN BILDSCHIRM ZEICHNEN
+// ==================================================
+
+function zeichnen() {
+
+    // Hintergrund
+
+    const hintergrund =
+        ctx.createLinearGradient(
+            0,
+            0,
+            0,
+            canvas.height
+        );
+
+
+    hintergrund.addColorStop(
+        0,
+        "#65bdf5"
+    );
+
+
+    hintergrund.addColorStop(
+        1,
+        "#dff6ff"
+    );
+
+
+    ctx.fillStyle =
+        hintergrund;
+
+
+    ctx.fillRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+
+    spielerZeichnen();
+
+    objekteZeichnen();
+
+}
+
+
+// ==================================================
+// GAME OVER BILDSCHIRM
+// ==================================================
+
+function gameOverBildschirm() {
+
+    // Alles dunkel machen
+
+    ctx.fillStyle =
+        "rgba(0, 0, 0, 0.88)";
+
+    ctx.fillRect(
+
+        0,
+        0,
+
+        canvas.width,
+        canvas.height
+
+    );
+
+
+    ctx.textAlign =
+        "center";
+
+
+    // GAME OVER
+
+    ctx.fillStyle =
+        "white";
+
+    ctx.font =
+        "bold 70px Arial";
+
+    ctx.fillText(
+
+        "LEIDER PLEITE",
+
+        canvas.width / 2,
+
+        canvas.height / 2 - 90
+
+    );
+
+
+    // Grund
+
+    ctx.font =
+        "30px Arial";
+
+    ctx.fillText(
+
+        "Du hast mindestens 1.000 € verloren!",
+
+        canvas.width / 2,
+
+        canvas.height / 2 - 25
+
+    );
+
+
+    // Geld
+
+    ctx.fillText(
+
+        "💰 Endstand: " +
+        geld +
+        " €",
+
+        canvas.width / 2,
+
+        canvas.height / 2 + 30
+
+    );
+
+
+    // Verlust
+
+    ctx.fillText(
+
+        "❌ Verlust: " +
+        verlust +
+        " €",
+
+        canvas.width / 2,
+
+        canvas.height / 2 + 75
+
+    );
+
+
+    // Neustart
+
+    ctx.font =
+        "24px Arial";
+
+    ctx.fillText(
+
+        "Drücke F5 für eine neue Runde",
+
+        canvas.width / 2,
+
+        canvas.height / 2 + 140
+
+    );
+
+
+    ctx.textAlign =
+        "left";
+
+}
+
+
+// ==================================================
+// HAUPTSCHLEIFE
+// ==================================================
+
+function spiel() {
+
+    update();
+
+
+    if (gameOverAktiv) {
+
+        // NUR Game Over zeichnen
+
+        gameOverBildschirm();
+
+    }
+
+    else {
+
+        // Normales Spiel
+
+        zeichnen();
+
+    }
+
+
+    requestAnimationFrame(
+        spiel
+    );
+
+}
+
+
+spiel();
+
+</script>
+
+</body>
+
+</html>
